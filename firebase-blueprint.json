@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Basic student information",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the student" },
+        "dob": { "type": "string", "format": "date", "description": "Date of birth" },
+        "studentNumber": { "type": "string", "description": "Unique student identification number" },
+        "batch": { "type": "string", "description": "Graduation batch (e.g., 2020)" },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other"], "description": "Gender of the student" },
+        "department": { "type": "string", "description": "Academic department" },
+        "homeDistrict": { "type": "string", "description": "Home district/city" },
+        "imageUrl": { "type": "string", "description": "URL or base64 of the student's image" },
+        "createdBy": { "type": "string", "description": "UID of the user who added the student" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation" }
+      },
+      "required": ["name", "studentNumber", "batch", "department"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Post-graduation employment details",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "description": "Reference to the student document ID" },
+        "companyName": { "type": "string", "description": "Name of the company" },
+        "joiningDate": { "type": "string", "format": "date", "description": "Date of joining" },
+        "sector": { "type": "string", "description": "Employment sector (e.g., Govt, Private, NGO)" },
+        "designation": { "type": "string", "description": "Job title/designation" },
+        "createdBy": { "type": "string", "description": "UID of the user who added the job" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation" }
+      },
+      "required": ["studentId", "companyName", "joiningDate", "sector", "designation"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile linked to a student",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "mobile": { "type": "string" },
+        "department": { "type": "string" },
+        "batch": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentDocId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "mobile", "department", "batch", "studentId", "studentDocId"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Collection of student records"
+    },
+    "/jobs/{jobId}": {
+      "schema": "Job",
+      "description": "Collection of job records linked to students"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles"
+    }
+  }
+}

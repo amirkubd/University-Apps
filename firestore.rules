@@ -1,0 +1,141 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: students
+// Document ID: auto-generated
+// Fields:
+//   - name: string (required, 1-100 chars)
+//   - dob: string (required, ISO 8601 format)
+//   - studentNumber: string (required, unique-ish, 1-50 chars)
+//   - batch: string (required, 1-20 chars)
+//   - gender: string (required, enum: Male, Female, Other)
+//   - department: string (required, 1-100 chars)
+//   - homeDistrict: string (required, 1-100 chars)
+//   - imageUrl: string (optional, URL or base64)
+//   - createdBy: string (required, UID)
+//   - createdAt: timestamp (required)
+//
+// Collection: jobs
+// Document ID: auto-generated
+// Fields:
+//   - studentId: string (required, reference to students collection)
+//   - companyName: string (required, 1-200 chars)
+//   - joiningDate: string (required, ISO 8601 format)
+//   - sector: string (required, 1-100 chars)
+//   - designation: string (required, 1-100 chars)
+//   - createdBy: string (required, UID)
+//   - createdAt: timestamp (required)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.createdBy;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "amir.hossain.ku.bd@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}.*");
+    }
+
+    function isValidStudent(data) {
+      return hasRequiredFields(['name', 'dob', 'studentNumber', 'batch', 'gender', 'department', 'homeDistrict', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['name', 'dob', 'studentNumber', 'batch', 'gender', 'department', 'homeDistrict', 'createdBy', 'createdAt', 'imageUrl']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             isValidDateString(data.dob) &&
+             data.studentNumber is string && data.studentNumber.size() > 0 && data.studentNumber.size() <= 50 &&
+             data.batch is string && data.batch.size() > 0 && data.batch.size() <= 20 &&
+             data.gender in ['Male', 'Female', 'Other'] &&
+             data.department is string && data.department.size() > 0 && data.department.size() <= 100 &&
+             data.homeDistrict is string && data.homeDistrict.size() > 0 && data.homeDistrict.size() <= 100 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000)) &&
+             data.createdBy == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return hasRequiredFields(['studentId', 'companyName', 'joiningDate', 'sector', 'designation', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['studentId', 'companyName', 'joiningDate', 'sector', 'designation', 'createdBy', 'createdAt']) &&
+             data.studentId is string &&
+             data.companyName is string && data.companyName.size() > 0 && data.companyName.size() <= 200 &&
+             isValidDateString(data.joiningDate) &&
+             data.sector is string && data.sector.size() > 0 && data.sector.size() <= 100 &&
+             data.designation is string && data.designation.size() > 0 && data.designation.size() <= 100 &&
+             data.createdBy == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return hasRequiredFields(['uid', 'email', 'mobile', 'department', 'batch', 'studentId', 'studentDocId', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'email', 'mobile', 'department', 'batch', 'studentId', 'studentDocId', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.email == request.auth.token.email &&
+             data.mobile is string && data.mobile.size() >= 10 &&
+             data.department is string &&
+             data.batch is string &&
+             data.studentId is string &&
+             data.studentDocId is string &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow update: if isAuthenticated() && isOwner(userId) && isValidUserProfile(request.resource.data);
+    }
+
+    match /students/{studentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidStudent(request.resource.data);
+      allow update: if isAuthenticated() && isValidStudent(request.resource.data) && (isDocOwner() || isAdmin());
+      allow delete: if isAuthenticated() && (isDocOwner() || isAdmin());
+    }
+
+    match /jobs/{jobId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidJob(request.resource.data);
+      allow update: if isAuthenticated() && isValidJob(request.resource.data) && (isDocOwner() || isAdmin());
+      allow delete: if isAuthenticated() && (isDocOwner() || isAdmin());
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
